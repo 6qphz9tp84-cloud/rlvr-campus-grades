@@ -1,0 +1,11 @@
+.git
+.gitignore
+__pycache__
+*.py[cod]
+.venv
+venv
+*.db
+*.db-journal
+.pytest_cache
+.idea
+.vscode
