@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from config import constants as C
-from verifier.ground_truth import build_ground_truth
+from verifier.ground_truth import build_ground_truth, resolve_scope
 
 
 class AnswerFormatError(ValueError):
@@ -140,7 +140,9 @@ def explain(
     db_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """返回奖励与明细，供样例展示使用。"""
-    truth = build_ground_truth(db_path)
+    college, semester = resolve_scope(requirement, db_path)
+    scope = {"college": college, "semester": semester}
+    truth = build_ground_truth(db_path, college=college, semester=semester)
     truth_ids = set(truth)
 
     try:
@@ -150,6 +152,7 @@ def explain(
         return {
             "reward": 0.0,
             "reason": f"format_error: {exc}",
+            "scope": scope,
             "predicted_count": 0,
             "truth_count": len(truth_ids),
             "f1": 0.0,
@@ -186,6 +189,7 @@ def explain(
     return {
         "reward": round(reward, 4),
         "reason": "ok",
+        "scope": scope,
         "predicted_count": len(predicted_ids),
         "truth_count": len(truth_ids),
         "f1": round(f1, 4),

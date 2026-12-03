@@ -8,6 +8,34 @@ from pathlib import Path
 from config import constants as C
 
 
+def resolve_scope(
+    requirement: str | None = None,
+    db_path: Path | str | None = None,
+) -> tuple[str, str]:
+    """从自然语言需求中解析统计范围，未命中时回退到配置默认值。"""
+    college = C.TARGET_COLLEGE
+    semester = C.TARGET_SEMESTER
+    if not requirement or not isinstance(requirement, str):
+        return college, semester
+
+    db_path = Path(db_path or C.DB_PATH)
+    conn = sqlite3.connect(db_path)
+    try:
+        names = [row[0] for row in conn.execute("SELECT college_name FROM colleges ORDER BY college_id")]
+    finally:
+        conn.close()
+
+    for name in names:
+        if name in requirement:
+            college = name
+            break
+    for candidate in C.ALL_SEMESTERS:
+        if candidate in requirement:
+            semester = candidate
+            break
+    return college, semester
+
+
 def build_ground_truth(
     db_path: Path | str | None = None,
     college: str | None = None,

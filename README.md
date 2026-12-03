@@ -31,7 +31,8 @@ rlvr-campus-grades/
 ├── .gitignore
 ├── config/
 │   ├── __init__.py
-│   └── constants.py           # 全部规则、阈值、奖励权重集中管理
+│   ├── constants.py           # 全部规则、阈值、奖励权重集中管理
+│   └── task.py                # 任务的自然语言定义与输出 Schema
 ├── data/
 │   ├── __init__.py
 │   ├── schema.sql             # 业务库表结构（含冗余表）
@@ -126,10 +127,14 @@ docker run --rm \
 
 **任务（自然语言输入）**
 
+任务提示词由 `config/task.py` 的 `TASK_PROMPT` 统一定义，训练 Harness 直接读取该常量即可：
+
 ```
 请统计「计算机学院」在 2025-2026-1 学期需要学业预警的学生名单，
 给出每名学生的学分加权平均分、不及格学分，并标注有效课程数是否不足。
 ```
+
+验证器会从需求文本中解析学院与学期（命中 `colleges` 表与 `ALL_SEMESTERS` 时覆盖默认值），因此同一套代码可评估不同学院/学期的作答。
 
 **输出格式**
 
@@ -209,6 +214,7 @@ reward = F1 × field_acc
 
 特性：
 
+- **需求驱动范围**：`explain()` 先从 `requirement` 文本解析学院与学期，再重算该范围的标准答案；未命中时回退到 `config/constants.py` 的默认值。
 - **只依赖最终结果**，与调用次数、顺序、形式无关；同一答案重复提交奖励不变。
 - **连续可导**：漏报、误报、分数偏差都会平滑降低奖励。
 - **零外抛**：任何异常（含非法 JSON）都返回 0.0，不会中断训练循环。
@@ -223,6 +229,7 @@ reward = F1 × field_acc
 
 ```python
 from env.campus_api import CampusAPI          # 环境
+from config.task import TASK_PROMPT           # 任务提示（Harness 读取）
 from verifier import compute_reward           # 奖励信号
 
 api = CampusAPI()                             # 内部持有 DB 连接，不暴露给智能体
@@ -232,7 +239,7 @@ observation = api.list_class_summary(college="计算机学院", semester="2025-2
 
 # ……智能体完成分析与作答……
 
-reward = compute_reward(requirement=task_text, answer=agent_output)
+reward = compute_reward(requirement=TASK_PROMPT, answer=agent_output)
 ```
 
 需要中间过程信息时可用 `verifier.explain(...)` 返回明细（F1、字段正确率、漏报/误报列表）。

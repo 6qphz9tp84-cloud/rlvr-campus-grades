@@ -1,8 +1,9 @@
 import pytest
 
 from config import constants as C
+from config.task import TASK_PROMPT
 from data.seed import build
-from verifier import build_ground_truth, compute_reward
+from verifier import build_ground_truth, compute_reward, resolve_scope
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -72,3 +73,32 @@ def test_extra_students_reduce_reward():
     )
     reward = compute_reward("task", payload)
     assert 0.0 < reward < 1.0
+
+
+def test_requirement_scope_overrides_default():
+    college, semester = resolve_scope("请统计「外国语学院」2024-2025-2 学期的学业预警名单")
+    assert (college, semester) == ("外国语学院", "2024-2025-2")
+
+
+def test_requirement_without_scope_falls_back_to_default():
+    college, semester = resolve_scope("随便写点什么")
+    assert (college, semester) == (C.TARGET_COLLEGE, C.TARGET_SEMESTER)
+
+
+def test_reward_honours_requirement_scope():
+    requirement = "请统计「机械工程学院」2024-2025-1 学期的学业预警名单"
+    truth = build_ground_truth(college="机械工程学院", semester="2024-2025-1")
+    payload = {
+        "students": [
+            {
+                "student_id": sid,
+                "name": item["name"],
+                "weighted_avg": item["weighted_avg"],
+                "failed_credits": item["failed_credits"],
+                "data_insufficient": item["data_insufficient"],
+            }
+            for sid, item in truth.items()
+        ]
+    }
+    assert compute_reward(requirement, payload) == pytest.approx(1.0)
+    assert compute_reward(TASK_PROMPT, payload) < 1.0

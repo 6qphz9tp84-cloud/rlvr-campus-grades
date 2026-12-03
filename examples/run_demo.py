@@ -9,15 +9,11 @@ import json
 from typing import Any
 
 from config import constants as C
+from config.task import TASK_PROMPT
 from env.campus_api import CampusAPI
 from verifier import compute_reward, explain
 
-TASK_TEXT = (
-    f"请统计「{C.TARGET_COLLEGE}」在 {C.TARGET_SEMESTER} 学期需要学业预警的学生名单，"
-    "给出每名学生的学分加权平均分、不及格学分，并标注有效课程数是否不足。"
-    "输出 JSON：{\"students\": [{\"student_id\", \"name\", \"weighted_avg\", \"failed_credits\", \"data_insufficient\"}]}，"
-    "按 failed_credits 降序、同学分按学号升序。"
-)
+TASK_TEXT = TASK_PROMPT
 
 
 def _unwrap(response: dict[str, Any]) -> Any:
